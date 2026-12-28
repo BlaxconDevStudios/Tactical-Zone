@@ -1,0 +1,7 @@
+{
+  "comments": "Drop GLB assets into these folders. The first existing path for each category is loaded automatically.",
+  "environment": "./assets/environment/map.glb",
+  "soldiers": "./assets/soldiers/soldier.glb",
+  "weapons": "./assets/weapons/rifle.glb",
+  "vehicles": "./assets/vehicles/vehicle.glb"
+}

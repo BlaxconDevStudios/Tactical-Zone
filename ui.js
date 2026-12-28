@@ -1,27 +1,24 @@
 export class UI {
   constructor(combatRef) {
     this.combat = combatRef;
-    this.activePanel = null;
-    this.pausedFromContext = false;
+    this.cooldowns = { medkit: 0, resupply: 0 };
     this.bind();
-    this.populateShop();
   }
 
   bind() {
-    const qs = s => document.querySelector(s);
+    const qs = selector => document.querySelector(selector);
     qs('#deploy-button').addEventListener('click', () => this.startGame());
     qs('#resume-button').addEventListener('click', () => this.togglePause(false));
     qs('#exit-button').addEventListener('click', () => this.exitToMenu());
-    qs('#supply-button').addEventListener('click', () => this.openAdShop());
-    qs('#menu-ad-button').addEventListener('click', () => this.openAdShop(true));
-    qs('#pause-ad-button').addEventListener('click', () => this.openAdShop());
-    qs('#menu-armory-button').addEventListener('click', () => this.openArmory(true));
+    qs('#supply-button').addEventListener('click', () => this.requestReward('cash'));
+    qs('#medkit-button').addEventListener('click', () => this.fieldSupply('medkit'));
+    qs('#resupply-button').addEventListener('click', () => this.fieldSupply('resupply'));
+    qs('#menu-armory-button').addEventListener('click', () => this.openArmory());
     qs('#pause-armory-button').addEventListener('click', () => this.openArmory());
-
-    document.querySelectorAll('.close-panel').forEach(button => button.addEventListener('click', () => this.closePanels()));
-    document.querySelectorAll('.save-row button').forEach(button => {
-      button.addEventListener('click', () => this.save(button.dataset.slot));
-    });
+    qs('#tactical-revive').addEventListener('click', () => this.requestRevive());
+    qs('#pause-button').addEventListener('click', () => this.togglePause(true));
+    document.querySelectorAll('.close-panel').forEach(button =>
+      button.addEventListener('click', () => this.closePanels()));
   }
 
   startGame() {
@@ -34,125 +31,81 @@ export class UI {
     document.querySelector('#pause-menu').classList.remove('active');
     document.querySelector('#main-menu').classList.add('active');
     document.querySelector('#hud').classList.add('hidden');
-    this.combat.setPaused(true);
     this.combat.active = false;
+    this.combat.setPaused(true);
   }
 
   togglePause(value) {
     if (!this.combat.active) return;
-    const menu = document.querySelector('#pause-menu');
-    menu.classList.toggle('active', value);
+    document.querySelector('#pause-menu').classList.toggle('active', value);
     this.combat.setPaused(value);
-    if (value) this.closePanels();
   }
 
   closePanels() {
-    document.querySelectorAll('.side-panel').forEach(p => p.classList.remove('open'));
-    this.activePanel = null;
-    if (this.combat.active && !document.querySelector('#pause-menu').classList.contains('active')) {
-      this.combat.setPaused(false);
-    }
+    document.querySelectorAll('.side-panel').forEach(panel => panel.classList.remove('open'));
+    if (this.combat.active) this.combat.setPaused(false);
   }
 
-  openAdShop(menuOnly = false) {
-    this.activePanel = 'ad';
-    document.querySelector('#ad-shop').classList.add('open');
-    if (this.combat.active) this.combat.setPaused(true);
-  }
-
-  openArmory(menuOnly = false) {
-    this.populateArmory();
-    this.activePanel = 'armory';
+  openArmory() {
+    const grid = document.querySelector('#weapon-options');
+    const weapons = [
+      ['M4 CARBINE',0,'Standard 5.56 NATO carbine'],
+      ['AK-74M',750,'High damage 5.45 platform'],
+      ['MK18 HOLO',1250,'Fast red-dot platform'],
+      ['SNIPER',2200,'Heavy precision rifle']
+    ];
+    grid.innerHTML = '';
+    weapons.forEach(([name, price, text]) => {
+      const owned = name === this.combat.weaponKey;
+      const card = document.createElement('article');
+      card.className = 'shop-card';
+      card.innerHTML = `<div><h3>${name}</h3><p>${text}</p></div><button ${owned?'class="disabled"':''}>${owned?'ISSUED':price?'$'+price:'ISSUED'}</button>`;
+      if (!owned) card.querySelector('button').addEventListener('click', () => this.combat.armoryPurchase(name, price));
+      grid.appendChild(card);
+    });
     document.querySelector('#armory').classList.add('open');
     if (this.combat.active) this.combat.setPaused(true);
   }
 
-  populateShop() {
-    const options = [
-      { type: 'cash', title: 'EMERGENCY CASH DROP', text: 'Instant quartermaster transfer. +$500 Cash.', label: 'WATCH AD' },
-      { type: 'medkit', title: 'MEDKIT & ARMOR BOOST', text: 'Restore 100% HP and refill 50 Armor.', label: 'WATCH AD' },
-      { type: 'multiplier', title: '2X CASH MULTIPLIER', text: 'Double eliminations and zone capture rewards for 3 minutes.', label: 'ACTIVATE' },
-      { type: 'weapon', title: 'AIRSTRIKE / HEAVY TRIAL', text: 'Unlock high-damage weapon or call an instant orbital strike.', label: 'WATCH AD' }
-    ];
-    const grid = document.querySelector('#ad-options');
-    grid.innerHTML = '';
-    options.forEach(option => {
-      const card = document.createElement('article');
-      card.className = 'shop-card';
-      card.innerHTML = `<div><h3>${option.title}</h3><p>${option.text}</p></div><button>${option.label}</button>`;
-      card.querySelector('button').addEventListener('click', () => this.requestReward(option.type));
-      grid.appendChild(card);
-    });
-  }
-
-  populateArmory() {
-    const weapons = [
-      ['M4 CARBINE', 0, 'Standard 5.56 NATO carbine'],
-      ['AK-74M', 750, 'High damage 5.45 platform'],
-      ['MK18 HOLO', 1250, 'Fast fire rate red-dot platform'],
-      ['SNIPER', 2200, 'Heavy precision anti-operator rifle']
-    ];
-    const grid = document.querySelector('#weapon-options');
-    grid.innerHTML = '';
-    weapons.forEach(([name, price, text]) => {
-      const card = document.createElement('article');
-      card.className = 'shop-card';
-      const owned = name === this.combat.weaponKey;
-      card.innerHTML = `<div><h3>${name}</h3><p>${text}</p></div><button ${owned ? 'class="disabled"' : ''}>${owned ? 'ISSUED' : price ? '$' + price : 'ISSUED'}</button>`;
-      const button = card.querySelector('button');
-      if (!owned) button.addEventListener('click', () => this.combat.armoryPurchase(name, price));
-      grid.appendChild(card);
-    });
-  }
-
-  requestReward(rewardType, onComplete = null) {
-    const complete = () => {
-      this.combat.applyReward(rewardType);
-      if (onComplete) onComplete();
-      if (rewardType === 'weapon') this.combat.callAirstrike();
+  requestReward(type) {
+    window.triggerAdReward(type, () => {
+      this.combat.applyReward(type);
       this.closePanels();
       this.toast('SUPPLY AUTHORIZED');
-    };
-    window.showRewardedAd(rewardType, complete);
+    });
   }
 
-  showContext(eyebrow, title, copy, onConfirm, onCancel) {
+  fieldSupply(type) {
+    const now = performance.now();
+    if (now < this.cooldowns[type]) {
+      this.toast(`${type.toUpperCase()} READY IN ${Math.ceil((this.cooldowns[type]-now)/1000)}s`);
+      return;
+    }
+    this.cooldowns[type] = now + 60000;
+    window.triggerAdReward(type, () => {
+      this.combat.applyReward(type);
+      this.toast(type === 'medkit' ? 'MEDKIT APPLIED' : 'AMMUNITION RESUPPLIED');
+    });
+  }
+
+  requestRevive() {
+    document.querySelector('#defeat-screen').classList.remove('active');
+    window.triggerAdReward('revive', () => this.combat.revive());
+  }
+
+  showContext(eyebrow, title, copy, onConfirm) {
     const modal = document.querySelector('#context-modal');
     document.querySelector('#context-eyebrow').textContent = eyebrow;
     document.querySelector('#context-title').textContent = title;
     document.querySelector('#context-copy').textContent = copy;
     modal.classList.add('active');
-    if (this.combat.active) this.combat.setPaused(true);
-
     const confirm = document.querySelector('#context-confirm');
     const cancel = document.querySelector('#context-cancel');
-    const clean = () => {
-      modal.classList.remove('active');
-      confirm.onclick = null;
-      cancel.onclick = null;
-    };
     confirm.onclick = () => {
-      clean();
-      this.requestReward('medkit', onConfirm);
+      modal.classList.remove('active');
+      window.triggerAdReward('cash', onConfirm);
     };
-    cancel.onclick = () => {
-      clean();
-      if (onCancel) onCancel();
-      else if (this.combat.active) this.combat.setPaused(false);
-    };
-  }
-
-  save(slot) {
-    const save = {
-      slot,
-      cash: this.combat.player.cash,
-      weapon: this.combat.weaponKey,
-      hp: this.combat.player.hp,
-      armor: this.combat.player.armor,
-      savedAt: Date.now()
-    };
-    localStorage.setItem('tactical_zone_save', JSON.stringify(save));
-    this.toast('PROGRESS SAVED TO SLOT ' + slot);
+    cancel.onclick = () => modal.classList.remove('active');
   }
 
   load() {
@@ -161,48 +114,42 @@ export class UI {
       if (!save) return;
       this.combat.player.cash = Number(save.cash) || 0;
       this.combat.weaponKey = save.weapon || 'M4 CARBINE';
-      this.combat.player.armor = Number(save.armor) || 50;
       this.combat.setWeapon(this.combat.weaponKey);
       this.updateCash(this.combat.player.cash);
     } catch (_) {}
   }
 
+  save(slot) {
+    localStorage.setItem('tactical_zone_save', JSON.stringify({
+      slot, cash:this.combat.player.cash, weapon:this.combat.weaponKey,
+      hp:this.combat.player.hp, armor:this.combat.player.armor, savedAt:Date.now()
+    }));
+    this.toast('PROGRESS SAVED');
+  }
+
   updateCash(cash) {
-    document.querySelector('#shop-cash').textContent = '$' + cash;
-    document.querySelector('#armory-cash').textContent = '$' + cash;
+    const element = document.querySelector('#cash-value');
+    if (element) element.textContent = '$' + cash;
   }
 
   updateVitals(hp, armor, stamina) {
-    hp = Math.max(0, Math.min(100, hp));
-    armor = Math.max(0, Math.min(100, armor));
-    stamina = Math.max(0, Math.min(100, stamina));
-    document.querySelector('#hp-bar').style.width = hp + '%';
-    document.querySelector('#armor-bar').style.width = armor + '%';
-    document.querySelector('#stamina-bar').style.width = stamina + '%';
+    document.querySelector('#hp-bar').style.width = Math.max(0,Math.min(100,hp)) + '%';
+    document.querySelector('#armor-bar').style.width = Math.max(0,Math.min(100,armor)) + '%';
+    document.querySelector('#stamina-bar').style.width = Math.max(0,Math.min(100,stamina)) + '%';
     document.querySelector('#hp-value').textContent = Math.ceil(hp);
-    document.querySelector('#armor-value').textContent = Math.ceil(armor);
   }
 
   updateWeapon(name, ammo, reserve) {
     document.querySelector('#weapon-name').textContent = name;
     document.querySelector('#ammo-count').textContent = ammo;
-    document.querySelector('#reserve-count').text = reserve;
     document.querySelector('#reserve-count').textContent = '/' + reserve;
   }
 
-  updateStance(label) {
-    document.querySelector('#stance-label').textContent = label;
-  }
-
-  updateScores(scores) {
-    document.querySelector('#ally-score').textContent = scores[0];
-    document.querySelector('#enemy-score').textContent = scores[1];
-    document.querySelector('#rival-score').textContent = scores[2];
-  }
-
+  updateStance(label) { document.querySelector('#stance-label').textContent = label; }
+  updateScores() {}
   updateZone(owner, progress) {
     document.querySelector('#zone-owner').textContent = owner;
-    document.querySelector('#zone-progress').style.width = Math.max(4, progress * 100) + '%';
+    document.querySelector('#zone-progress').style.width = Math.max(4,progress*100) + '%';
   }
 
   hitMarker() {
@@ -210,7 +157,7 @@ export class UI {
     marker.classList.remove('active');
     void marker.offsetWidth;
     marker.classList.add('active');
-    setTimeout(() => marker.classList.remove('active'), 90);
+    setTimeout(() => marker.classList.remove('active'),90);
   }
 
   feed(text) {
@@ -219,7 +166,7 @@ export class UI {
     item.className = 'feed-item';
     item.textContent = text;
     feed.appendChild(item);
-    setTimeout(() => item.remove(), 4100);
+    setTimeout(() => item.remove(), 4000);
   }
 
   toast(text) {
@@ -227,6 +174,6 @@ export class UI {
     toast.textContent = text;
     toast.classList.add('show');
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    this.toastTimer = setTimeout(() => toast.classList.remove('show'),2200);
   }
 }

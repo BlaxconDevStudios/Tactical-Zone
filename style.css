@@ -241,6 +241,23 @@ button { cursor: pointer; }
 #toast { position:fixed; z-index:200; left:50%; bottom:18%; transform:translate(-50%,20px); opacity:0; padding:10px 16px; background:rgba(10,14,10,.9); border-left:3px solid var(--green); font-size:11px; letter-spacing:1px; transition:.25s; pointer-events:none; }
 #toast.show { opacity:1; transform:translate(-50%,0); }
 
+#medkit-button, #resupply-button {
+  position: fixed;
+  z-index: 45;
+  right: 24px;
+  pointer-events: auto;
+  min-height: 34px;
+  width: 92px;
+  text-align: center;
+  padding: 0;
+  font-size: 9px;
+  border-radius: 2px;
+}
+#medkit-button { bottom: 132px; }
+#resupply-button { bottom: 92px; }
+#defeat-screen { z-index: 150; }
+.defeat-panel { text-align: center; border-left: 3px solid var(--red); }
+
 @media (max-height: 650px) {
   .menu-panel h1 { font-size:52px; }
   .menu-panel p { margin:8px 0 12px; }
@@ -259,4 +276,60 @@ button { cursor: pointer; }
   #weapon-hud strong span { font-size:32px; }
   #supply-button { right:10px; bottom:72px; min-width:92px; }
   .menu-panel { left:6vw; }
+}
+
+/* Compact corner HUD: keep the playfield unobstructed. */
+#corner-vitals {
+  position: absolute;
+  left: 12px;
+  top: 58px;
+  width: 148px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 5px 7px;
+  background: rgba(10,14,10,.72);
+  border-left: 2px solid var(--green);
+  font-size: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+#corner-vitals i { grid-row: 2; height: 3px; background: var(--green); }
+#corner-vitals i:nth-of-type(2) { background: #b4a96a; }
+#corner-vitals i:nth-of-type(3) { background: #75b4a4; }
+#pause-button {
+  left: auto;
+  right: 12px;
+  bottom: auto;
+  top: 58px;
+  min-width: 64px;
+  height: 32px;
+}
+#objective-panel { top: 58px; }
+#score-feed { display: none; }
+#weapon-hud { left: 12px; right: auto; bottom: 12px; }
+#weapon-hud strong span { font-size: 28px; }
+#weapon-hud div { display: none; }
+#medkit-button { right: 12px; bottom: 52px; }
+#resupply-button { right: 12px; bottom: 92px; }
+#supply-button { right: 12px; bottom: 132px; }
+.hud-button { pointer-events: auto; }
+
+@media (pointer: coarse), (max-width: 700px) {
+  #hud-header { opacity: .82; }
+  #corner-vitals { top: 50px; left: 8px; width: 138px; }
+  #objective-panel { top: 50px; width: 150px; }
+  #pause-button { top: 50px; right: 8px; }
+  #weapon-hud { display: none; }
+  #medkit-button { right: 8px; bottom: 56px; width: 48px; min-width: 48px; font-size: 7px; }
+  #resupply-button { right: 8px; bottom: 96px; width: 48px; min-width: 48px; font-size: 7px; }
+  #supply-button { right: 8px; bottom: 136px; width: 48px; min-width: 48px; font-size: 7px; }
+  #mobile-controls .stick { left: 16px; bottom: 16px; width: 112px; height: 112px; }
+  #look-zone { top: 90px; height: 54%; }
+  .mobile-action { width: 48px; height: 48px; }
+  .mobile-action.fire { right: 10px; bottom: 140px; width: 58px; height: 58px; }
+  .mobile-action.ads { right: 72px; bottom: 140px; }
+  .mobile-action.crouch { right: 10px; bottom: 82px; }
+  .mobile-action.sprint { right: 72px; bottom: 82px; }
+  .mobile-action.jump { right: 72px; bottom: 24px; }
 }

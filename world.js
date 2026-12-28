@@ -6,25 +6,19 @@ export class World {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x82909a);
     this.scene.fog = new THREE.FogExp2(0x7e8990, 0.0042);
-
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 700);
     this.camera.rotation.order = 'YXZ';
-
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    this.clock = new THREE.Clock();
     this.crates = [];
     this.colliders = [];
-    this.cover = [];
-    this.zone = null;
-    this.coverMeshes = [];
+    this.vehicles = [];
     this.buildWorld();
   }
 
@@ -32,200 +26,165 @@ export class World {
     return new THREE.MeshStandardMaterial({ color, roughness, metalness });
   }
 
-  mesh(geometry, material, position, rotation = null, cast = true, receive = true) {
+  mesh(geometry, material, position, cast = true, receive = true) {
     const object = new THREE.Mesh(geometry, material);
-    if (position) object.position.set(position.x, position.y, position.z);
-    if (rotation) object.rotation.set(rotation.x, rotation.y, rotation.z);
+    if (position) object.position.copy(position);
     object.castShadow = cast;
     object.receiveShadow = receive;
     this.scene.add(object);
     return object;
   }
 
-  box(size, position, color, roughness = 0.8, metalness = 0.05) {
-    return this.mesh(new THREE.BoxGeometry(size.x, size.y, size.z), this.mat(color, roughness, metalness), position);
+  box(size, position, color) {
+    return this.mesh(new THREE.BoxGeometry(size.x, size.y, size.z), this.mat(color), position);
   }
 
   buildWorld() {
-    const hemi = new THREE.HemisphereLight(0xbfcbd3, 0x3d4934, 1.15);
-    this.scene.add(hemi);
-
+    this.createSky();
+    this.scene.add(new THREE.HemisphereLight(0xbfcbd3, 0x3d4934, 1.15));
     const sun = new THREE.DirectionalLight(0xffe7c2, 3.2);
     sun.position.set(-90, 120, 50);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -120;
-    sun.shadow.camera.right = 120;
-    sun.shadow.camera.top = 120;
-    sun.shadow.camera.bottom = -120;
+    sun.shadow.camera.left = sun.shadow.camera.bottom = -120;
+    sun.shadow.camera.right = sun.shadow.camera.top = 120;
     sun.shadow.camera.far = 300;
-    sun.shadow.bias = -0.00025;
     this.scene.add(sun);
-
-    const ground = this.mesh(
-      new THREE.PlaneGeometry(260, 260, 40, 40),
-      this.mat(0x596148, 1),
-      new THREE.Vector3(0, -0.02, 0),
-      new THREE.Vector3(-Math.PI / 2, 0, 0),
-      false,
-      true
-    );
-    const pos = ground.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      pos.setZ(i, Math.sin(x * 0.035) * 0.9 + Math.cos(y * 0.04) * 0.7);
+    const ground = this.mesh(new THREE.PlaneGeometry(260, 260, 32, 32), this.mat(0x596148, 1),
+      new THREE.Vector3(0, -0.02, 0), false, true);
+    ground.rotation.x = -Math.PI / 2;
+    const position = ground.geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      position.setZ(i, Math.sin(position.getX(i) * 0.035) * 0.9 + Math.cos(position.getY(i) * 0.04) * 0.7);
     }
     ground.geometry.computeVertexNormals();
-
-    this.createMountainRange();
+    this.createMountains();
     this.createOutpost();
     this.createZone();
-    this.createRoad();
+    this.createVehicles();
   }
 
-  createMountainRange() {
-    const mountainMat = this.mat(0x6a7068, 1);
-    for (let i = 0; i < 15; i++) {
-      const angle = (i / 15) * Math.PI * 2;
-      const radius = 155 + (i % 3) * 12;
-      const height = 35 + (i % 5) * 7;
-      const mountain = this.mesh(
-        new THREE.ConeGeometry(28 + (i % 4) * 5, height, 7),
-        mountainMat,
-        new THREE.Vector3(Math.cos(angle) * radius, height / 2 - 5, Math.sin(angle) * radius),
-        null,
-        false,
-        true
-      );
+  createSky() {
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 12),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader: 'varying vec3 p; void main(){float h=max(normalize(p).y,0.0);gl_FragColor=vec4(mix(vec3(.72,.68,.58),vec3(.38,.52,.61),h),1.0);}'
+      }));
+    this.scene.add(sky);
+  }
+
+  createMountains() {
+    for (let i = 0; i < 12; i++) {
+      const angle = i / 12 * Math.PI * 2;
+      const radius = 155;
+      const height = 38 + i % 5 * 6;
+      const mountain = this.mesh(new THREE.ConeGeometry(32, height, 7), this.mat(0x6a7068, 1),
+        new THREE.Vector3(Math.cos(angle) * radius, height / 2 - 5, Math.sin(angle) * radius), false, true);
       mountain.rotation.y = i;
     }
   }
 
-  createRoad() {
-    const roadMat = this.mat(0x494b44, 0.95);
-    const road = this.mesh(new THREE.PlaneGeometry(18, 180), roadMat, new THREE.Vector3(-42, 0.02, 0), new THREE.Vector3(-Math.PI / 2, 0, 0), false, true);
-    for (let i = -80; i < 80; i += 12) {
-      this.box(new THREE.Vector3(0.15, 0.03, 5), new THREE.Vector3(-42, 0.06, i), 0xa19a78, 1);
-    }
-  }
-
-  addBuilding(x, z, w, d, h) {
-    const building = this.box(new THREE.Vector3(w, h, d), new THREE.Vector3(x, h / 2, z), 0x77766c, 0.88);
-    this.colliders.push({ type: 'box', cx: x, cz: z, hx: w / 2 + 0.5, hz: d / 2 + 0.5, y: h });
-
-    const roof = this.box(new THREE.Vector3(w + 1, 0.5, d + 1), new THREE.Vector3(x, h + 0.25, z), 0x50534e, 0.95);
-    for (let i = -w / 2 + 2; i < w / 2; i += 4) {
-      this.box(new THREE.Vector3(2.2, 1.8, 0.12), new THREE.Vector3(x + i, h * 0.65, z + d / 2 + 0.07), 0x242d2e, 0.25, 0.2);
-    }
-    return building;
-  }
-
   createOutpost() {
-    this.addBuilding(-28, -22, 18, 13, 9);
-    this.addBuilding(28, -31, 15, 12, 7);
-    this.addBuilding(43, 25, 20, 14, 11);
-    this.addBuilding(-38, 38, 16, 15, 8);
-
+    const buildings = [[-28,-22,18,13,9],[28,-31,15,12,7],[43,25,20,14,11],[-38,38,16,15,8]];
+    buildings.forEach(([x,z,w,d,h]) => {
+      this.box(new THREE.Vector3(w,h,d), new THREE.Vector3(x,h/2,z), 0x77766c);
+      this.colliders.push({ cx:x, cz:z, hx:w/2+0.5, hz:d/2+0.5 });
+      this.box(new THREE.Vector3(w+1,.5,d+1), new THREE.Vector3(x,h+.25,z), 0x50534e);
+    });
     for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2;
-      const radius = 55 + (i % 3) * 4;
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      if (Math.abs(x) < 14 && Math.abs(z) < 14) continue;
-      this.createCover(new THREE.Vector3(x, 0, z), i % 2 ? 4 : 6, i % 3 === 0 ? 1.4 : 1.1);
+      const angle = i / 16 * Math.PI * 2;
+      const radius = 55;
+      const position = new THREE.Vector3(Math.cos(angle)*radius, 0, Math.sin(angle)*radius);
+      if (Math.abs(position.x) < 14 && Math.abs(position.z) < 14) continue;
+      const width = i % 2 ? 4 : 6;
+      const height = i % 3 ? 1.1 : 1.4;
+      this.box(new THREE.Vector3(width,height,1.2), new THREE.Vector3(position.x,height/2,position.z), 0x777967);
+      this.colliders.push({ cx:position.x, cz:position.z, hx:width/2+.35, hz:.95 });
     }
-
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 8; i++) {
       const angle = i * 2.399;
-      this.createCrate(new THREE.Vector3(Math.cos(angle) * (18 + i % 3 * 5), 0, Math.sin(angle) * (18 + i % 3 * 5)));
+      const crate = this.box(new THREE.Vector3(2.2,1.8,2.2),
+        new THREE.Vector3(Math.cos(angle)*22, .9, Math.sin(angle)*22), 0x59613f);
+      crate.userData.health = 60;
+      crate.userData.destroyable = true;
+      this.crates.push(crate);
     }
-
-    const tower = this.box(new THREE.Vector3(6, 12, 6), new THREE.Vector3(-48, 6, -5), 0x5e6258);
-    this.box(new THREE.Vector3(9, 1, 9), new THREE.Vector3(-48, 12.5, -5), 0x4b4f48);
-  }
-
-  createCover(position, width = 4, height = 1.2) {
-    const barricade = this.box(new THREE.Vector3(width, height, 1.2), new THREE.Vector3(position.x, height / 2, position.z), 0x777967, 0.82);
-    barricade.rotation.y = position.x > 0 ? 0.2 : -0.2;
-    this.colliders.push({ type: 'box', cx: position.x, cz: position.z, hx: width / 2 + 0.35, hz: 0.95, y: height });
-    this.cover.push(barricade);
-  }
-
-  createCrate(position) {
-    const group = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2.2), this.mat(0x59613f, 0.72, 0.12));
-    base.castShadow = base.receiveShadow = true;
-    group.add(base);
-    for (const y of [-0.7, 0.7]) {
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.12, 2.35), this.mat(0x30352c, 0.6, 0.3));
-      brace.position.y = y;
-      group.add(brace);
-    }
-    group.position.set(position.x, 0.9, position.z);
-    group.userData.health = 60;
-    group.userData.destroyable = true;
-    this.scene.add(group);
-    this.crates.push(group);
+    this.box(new THREE.Vector3(6,12,6), new THREE.Vector3(-48,6,-5), 0x5e6258);
   }
 
   createZone() {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(7.2, 8.2, 64),
-      new THREE.MeshBasicMaterial({ color: 0x61d4ad, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.08;
-    ring.renderOrder = 3;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(7.2,8.2,48),
+      new THREE.MeshBasicMaterial({ color:0x61d4ad, transparent:true, opacity:.75, side:THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI/2;
+    ring.position.y = .08;
     this.scene.add(ring);
-
-    const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(7.2, 64),
-      new THREE.MeshBasicMaterial({ color: 0x49a98e, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })
-    );
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.09;
-    this.scene.add(disc);
-
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.2, 7.2, 24, 32, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x56d9b5, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })
-    );
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(7.2,7.2,24,24,1,true),
+      new THREE.MeshBasicMaterial({ color:0x56d9b5, transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false }));
     beam.position.y = 12;
     this.scene.add(beam);
-
-    const beacon = this.box(new THREE.Vector3(1.5, 4, 1.5), new THREE.Vector3(0, 2, 0), 0x343936, 0.4, 0.7);
-    const beaconLight = new THREE.PointLight(0x67ffcf, 5, 18);
-    beaconLight.position.set(0, 5, 0);
-    this.scene.add(beaconLight);
-    this.zone = { ring, disc, beam, beacon, light: beaconLight, position: new THREE.Vector3(0, 0, 0) };
+    const light = new THREE.PointLight(0x67ffcf,5,18);
+    light.position.y = 5;
+    this.scene.add(light);
+    this.zone = { ring, beam, light };
   }
 
-  isBlocked(position, radius = 0.55) {
-    for (const c of this.colliders) {
-      if (Math.abs(position.x - c.cx) < c.hx + radius && Math.abs(position.z - c.cz) < c.hz + radius) {
-        return true;
+  createVehicles() {
+    for (let i=0;i<4;i++) {
+      const vehicle = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.4,1.1,6.2), this.mat(i%2?0x3f4640:0x4b5842,.72,.12));
+      body.position.y = 1.15;
+      vehicle.add(body);
+      for (const x of [-1.7,1.7]) for (const z of [-1.8,1.8]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,.38,12), this.mat(0x202320,.58,.35));
+        wheel.rotation.z = Math.PI/2;
+        wheel.position.set(x,.72,z);
+        vehicle.add(wheel);
       }
+      vehicle.position.set(-48+i*8,0,18+(i%2)*6);
+      vehicle.rotation.y = i%2 ? 1.25 : -.15;
+      this.scene.add(vehicle);
+      this.vehicles.push(vehicle);
     }
-    return false;
+  }
+
+  loadCustomEnvironment(object) {
+    if (this.customEnvironment) this.scene.remove(this.customEnvironment);
+    this.customEnvironment = object;
+    this.scene.add(object);
+  }
+
+  loadCustomVehicles(template) {
+    for (const vehicle of this.vehicles) this.scene.remove(vehicle);
+    this.vehicles = [];
+    for (let i=0;i<4;i++) {
+      const vehicle = template.clone(true);
+      vehicle.position.set(-48+i*8,0,18+(i%2)*6);
+      vehicle.rotation.y = i%2 ? 1.25 : -.15;
+      vehicle.traverse(child => { if (child.isMesh) { child.castShadow=true; child.receiveShadow=true; } });
+      this.scene.add(vehicle);
+      this.vehicles.push(vehicle);
+    }
+  }
+
+  isBlocked(position, radius=.55) {
+    return this.colliders.some(c => Math.abs(position.x-c.cx)<c.hx+radius && Math.abs(position.z-c.cz)<c.hz+radius);
   }
 
   update(delta) {
     if (this.zone) {
-      this.zone.ring.rotation.z += delta * 0.12;
-      this.zone.beam.material.opacity = 0.055 + Math.sin(performance.now() * 0.002) * 0.018;
-      this.zone.light.intensity = 4 + Math.sin(performance.now() * 0.004) * 1.5;
+      this.zone.ring.rotation.z += delta*.12;
+      this.zone.beam.material.opacity = .055+Math.sin(performance.now()*.002)*.018;
+      this.zone.light.intensity = 4+Math.sin(performance.now()*.004)*1.5;
     }
   }
 
   resize() {
-    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.aspect = innerWidth/innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(innerWidth, innerHeight);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
   }
 
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
+  render() { this.renderer.render(this.scene,this.camera); }
 }

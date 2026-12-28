@@ -1,55 +1,19 @@
 import { World } from './world.js';
 import { Combat } from './combat.js';
 import { UI } from './ui.js';
-
-class AdRewardManager {
-  constructor() {
-    this.modal = document.querySelector('#ad-modal');
-    this.countdown = document.querySelector('#ad-countdown');
-    this.status = document.querySelector('#ad-status');
-  }
-
-  show(rewardType, onComplete) {
-    const externalSdk = window.TacticalZoneAds;
-    if (externalSdk && typeof externalSdk.showRewarded === 'function') {
-      try {
-        externalSdk.showRewarded(rewardType).then(() => onComplete()).catch(() => this.fallback(rewardType, onComplete));
-        return;
-      } catch (_) {
-        this.fallback(rewardType, onComplete);
-        return;
-      }
-    }
-    this.fallback(rewardType, onComplete);
-  }
-
-  fallback(rewardType, onComplete) {
-    let seconds = 5;
-    this.status.textContent = `Local test reward: ${rewardType}`;
-    this.countdown.textContent = seconds;
-    this.modal.classList.add('active');
-    const timer = setInterval(() => {
-      seconds--;
-      this.countdown.textContent = seconds;
-      if (seconds <= 0) {
-        clearInterval(timer);
-        this.modal.classList.remove('active');
-        onComplete();
-      }
-    }, 1000);
-  }
-}
-
-const adManager = new AdRewardManager();
-window.showRewardedAd = (rewardType, onComplete) => adManager.show(rewardType, onComplete);
+import { AssetsLoader } from './assetsLoader.js';
+import { installAdReward } from './adReward.js';
 
 const canvas = document.querySelector('#game-canvas');
 const world = new World(canvas);
 const ui = new UI(null);
 const combat = new Combat(world, ui);
+window.__tacticalCombat = combat;
+installAdReward(() => combat);
 ui.combat = combat;
 ui.load();
 world.scene.add(world.camera);
+new AssetsLoader().autoLoad(world, combat);
 
 const isTouchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 
@@ -167,31 +131,6 @@ if (isTouchDevice) {
   holdButton('#mobile-sprint', () => combat.setSprint(true), () => combat.setSprint(false));
   holdButton('#mobile-jump', () => combat.jump());
 }
-
-async function handleModelUpload(file) {
-  if (!file) return;
-  try {
-    const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
-      import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
-      import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js')
-    ]);
-    const draco = new DRACOLoader();
-    draco.setDecoderPath('https://www.gstatic.com/draco/v1/decoders/');
-    const loader = new GLTFLoader();
-    loader.setDRACOLoader(draco);
-    const buffer = await file.arrayBuffer();
-    loader.parse(buffer, '', gltf => {
-      gltf.scene.scale.setScalar(0.9);
-      combat.weaponView.clear();
-      combat.weaponView.add(gltf.scene);
-      ui.toast('CUSTOM MODEL EQUIPPED');
-    }, error => ui.toast('MODEL LOAD FAILED'));
-  } catch (_) {
-    ui.toast('3D LOADER UNAVAILABLE');
-  }
-}
-
-document.querySelector('#model-upload').addEventListener('change', event => handleModelUpload(event.target.files[0]));
 
 const clock = new THREEClockShim();
 function animate() {
