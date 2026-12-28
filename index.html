@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#111713" />
+  <title>Tactical Zone</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <header id="hud-header">
+    <div class="brand-mark">TZ</div>
+    <div class="brand-copy">
+      <strong>Tactical Zone</strong>
+      <span>3D Mercenary Ops</span>
+    </div>
+  </header>
+
+  <div id="hud" class="hidden">
+    <div id="team-status">
+      <div class="team ally"><span class="team-dot"></span><b>WARDOGS</b><em id="ally-score">0</em></div>
+      <div class="team enemy"><span class="team-dot"></span><b>RAZORS</b><em id="enemy-score">0</em></div>
+      <div class="team rival"><span class="team-dot"></span><b>BLACKCELL</b><em id="rival-score">0</em></div>
+    </div>
+
+    <div id="objective-panel">
+      <span>CONTROL ZONE</span>
+      <div class="progress-track"><div id="zone-progress"></div></div>
+      <b id="zone-owner">CONTESTED</b>
+    </div>
+
+    <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hit-marker">×</div>
+
+    <div id="vitals">
+      <div class="vital-row"><span>HP</span><div><i id="hp-bar"></i></div><b id="hp-value">100</b></div>
+      <div class="vital-row"><span>AR</span><div><i id="armor-bar"></i></div><b id="armor-value">50</b></div>
+      <div class="vital-row stamina"><span>ST</span><div><i id="stamina-bar"></i></div></div>
+    </div>
+
+    <div id="weapon-hud">
+      <div><span id="weapon-name">M4 CARBINE</span><small id="stance-label">STANDING</small></div>
+      <strong><span id="ammo-count">30</span><em id="reserve-count">120</em></strong>
+    </div>
+
+    <div id="score-feed"></div>
+    <button id="supply-button" class="hud-button">SUPPLY / AD</button>
+  </div>
+
+  <div id="main-menu" class="screen active">
+    <div class="menu-grid"></div>
+    <section class="menu-panel">
+      <div class="menu-kicker">JOINT TASK FORCE // 03</div>
+      <h1>TACTICAL<br /><span>ZONE</span></h1>
+      <p>Eastern Ridge • Blackwood Valley</p>
+      <button id="deploy-button" class="primary-button">DEPLOY</button>
+      <button id="menu-armory-button" class="secondary-button">ARMORY</button>
+      <button id="menu-ad-button" class="secondary-button">AD SHOP &amp; SUPPLY DROP</button>
+      <label class="upload-button">
+        UPLOAD .GLB / .GLTF
+        <input id="model-upload" type="file" accept=".glb,.gltf" />
+      </label>
+      <div class="save-row">
+        <button data-slot="1">SAVE SLOT 1</button>
+        <button data-slot="2">SAVE SLOT 2</button>
+        <button data-slot="3">SAVE SLOT 3</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="pause-menu" class="screen">
+    <section class="dialog-panel">
+      <div class="dialog-eyebrow">COMBAT PAUSED</div>
+      <h2>OPERATIONS</h2>
+      <button id="resume-button" class="primary-button">RESUME</button>
+      <button id="pause-armory-button" class="secondary-button">ARMORY</button>
+      <button id="pause-ad-button" class="secondary-button">SUPPLY / AD SHOP</button>
+      <button id="exit-button" class="secondary-button">EXIT TO MENU</button>
+    </section>
+  </div>
+
+  <aside id="ad-shop" class="side-panel">
+    <div class="panel-head">
+      <div><small>QUARTERMASTER</small><h2>AD SHOP</h2></div>
+      <button class="close-panel" aria-label="Close">×</button>
+    </div>
+    <div class="cash-strip">AVAILABLE CASH <strong id="shop-cash">$0</strong></div>
+    <div id="ad-options" class="shop-grid"></div>
+  </aside>
+
+  <aside id="armory" class="side-panel">
+    <div class="panel-head">
+      <div><small>AUTHORIZED ISSUANCE</small><h2>ARMORY</h2></div>
+      <button class="close-panel" aria-label="Close">×</button>
+    </div>
+    <div class="cash-strip">AVAILABLE CASH <strong id="armory-cash">$0</strong></div>
+    <div id="weapon-options" class="shop-grid"></div>
+  </aside>
+
+  <div id="context-modal" class="screen">
+    <section class="dialog-panel">
+      <div class="dialog-eyebrow" id="context-eyebrow">SUPPLY REQUEST</div>
+      <h2 id="context-title">WATCH AD TO CONTINUE?</h2>
+      <p id="context-copy"></p>
+      <button id="context-confirm" class="primary-button">WATCH AD</button>
+      <button id="context-cancel" class="secondary-button">CANCEL</button>
+    </section>
+  </div>
+
+  <div id="ad-modal" class="screen">
+    <section class="ad-panel">
+      <div class="ad-label">TACTICAL REWARD NETWORK</div>
+      <div id="ad-countdown">5</div>
+      <h2>Rewarded transmission</h2>
+      <p id="ad-status">Securing supply authorization...</p>
+    </section>
+  </div>
+
+  <div id="mobile-controls" class="hidden">
+    <div id="move-stick" class="stick"><div id="move-knob"></div></div>
+    <div id="look-zone"></div>
+    <button id="mobile-fire" class="mobile-action fire">FIRE</button>
+    <button id="mobile-ads" class="mobile-action ads">ADS</button>
+    <button id="mobile-crouch" class="mobile-action crouch">CROUCH</button>
+    <button id="mobile-sprint" class="mobile-action sprint">SPRINT</button>
+    <button id="mobile-jump" class="mobile-action jump">JUMP</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
